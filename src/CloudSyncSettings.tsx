@@ -19,6 +19,8 @@ export default function CloudSyncSettings({
   const [pin, setPin] = useState('')
   const [confirmPin, setConfirmPin] = useState('')
   const [showPin, setShowPin] = useState(true)
+  const [showActivePin, setShowActivePin] = useState(false)
+  const [copied, setCopied] = useState(false)
 
   function resetFields() {
     setPin('')
@@ -47,7 +49,20 @@ export default function CloudSyncSettings({
 
   function handleLock() {
     cloud.lock()
+    setShowActivePin(false)
+    setCopied(false)
     resetFields()
+  }
+
+  async function handleCopyPin() {
+    if (!cloud.activePin) return
+    try {
+      await navigator.clipboard.writeText(cloud.activePin)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setShowActivePin(true)
+    }
   }
 
   function pinInputProps(value: string, onChange: (value: string) => void) {
@@ -72,15 +87,41 @@ export default function CloudSyncSettings({
       className="cloud-sync-settings"
     >
       {cloud.unlocked ? (
-        <>
+        <div className="cloud-sync-form">
           <p className="cloud-status cloud-status-on">Connected — tasks save to the cloud.</p>
           <p className="muted view-hint">
-            Use the same PIN on your phone and computer to see the same tasks.
+            Enter this PIN on your other devices to load the same tasks.
           </p>
+          {cloud.activePin ? (
+            <>
+              <label className="pin-field">
+                <span>Your PIN</span>
+                <input
+                  type={showActivePin ? 'text' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  readOnly
+                  value={cloud.activePin}
+                  aria-label="Your cloud sync PIN"
+                />
+              </label>
+              <label className="pin-remember">
+                <input
+                  type="checkbox"
+                  checked={showActivePin}
+                  onChange={(e) => setShowActivePin(e.target.checked)}
+                />
+                Show PIN
+              </label>
+              <button type="button" className="btn lock-btn" onClick={() => void handleCopyPin()}>
+                {copied ? 'Copied' : 'Copy PIN'}
+              </button>
+            </>
+          ) : null}
           <button type="button" className="btn lock-btn" onClick={handleLock}>
             Lock Kraft Life
           </button>
-        </>
+        </div>
       ) : cloud.vaultConfigured ? (
         <div className="cloud-sync-form">
           {!cloud.storageReady ? (
