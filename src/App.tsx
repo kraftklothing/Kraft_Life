@@ -627,9 +627,7 @@ function groupSpendingByAccount(
       }
     })
     .sort((a, b) => {
-      if (a.latestDateKey !== b.latestDateKey) {
-        return b.latestDateKey.localeCompare(a.latestDateKey)
-      }
+      // Match Settings → Bank Accounts order (drag-reorder).
       const aOrder = accountOrder.get(a.accountId) ?? Number.MAX_SAFE_INTEGER
       const bOrder = accountOrder.get(b.accountId) ?? Number.MAX_SAFE_INTEGER
       if (aOrder !== bOrder) return aOrder - bOrder
