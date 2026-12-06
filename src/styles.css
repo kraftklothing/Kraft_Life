@@ -3341,6 +3341,11 @@ form.add-panel select {
   width: 100%;
 }
 
+.cloud-sync-settings .pin-field input[readonly] {
+  cursor: text;
+  user-select: all;
+}
+
 .cloud-sync-settings .pin-submit,
 .cloud-sync-settings .lock-btn {
   width: 100%;

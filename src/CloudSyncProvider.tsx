@@ -20,6 +20,8 @@ export interface CloudSyncContextValue {
   storageReady: boolean
   vaultConfigured: boolean
   unlocked: boolean
+  /** PIN for the active unlocked session on this device (empty when locked). */
+  activePin: string
   loading: boolean
   busy: boolean
   error: string
@@ -54,6 +56,7 @@ export function CloudSyncProvider({ children }: CloudSyncProviderProps) {
   const [storageReady, setStorageReady] = useState(false)
   const [vaultConfigured, setVaultConfigured] = useState(false)
   const [unlocked, setUnlocked] = useState(false)
+  const [activePin, setActivePin] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [remember, setRemember] = useState(true)
@@ -67,6 +70,7 @@ export function CloudSyncProvider({ children }: CloudSyncProviderProps) {
     if (persist) rememberPin(pin)
     else forgetPin()
     activePinRef.current = pin
+    setActivePin(pin)
     loadedStateRef.current = state
     setCloudLoadCount((n) => n + 1)
     setUnlocked(true)
@@ -184,6 +188,7 @@ export function CloudSyncProvider({ children }: CloudSyncProviderProps) {
     }
     forgetPin()
     activePinRef.current = ''
+    setActivePin('')
     setUnlocked(false)
     setError('')
   }, [flushSave])
@@ -249,6 +254,7 @@ export function CloudSyncProvider({ children }: CloudSyncProviderProps) {
     storageReady,
     vaultConfigured,
     unlocked,
+    activePin,
     loading,
     busy,
     error,
