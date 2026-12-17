@@ -51,16 +51,16 @@ export function remainingMaxSeconds(
 }
 
 /**
- * Estimated finish clock time in America/Denver (MST/MDT),
- * assuming max time is taken for every remaining step.
+ * Estimated finish clock time in America/Edmonton (Alberta Time, UTC−6
+ * year-round), assuming max time is taken for every remaining step.
  */
-export function formatEstimatedFinishMst(
+export function formatEstimatedFinishAlberta(
   remainingSeconds: number,
   nowMs: number = Date.now(),
 ): string {
   const finish = new Date(nowMs + Math.max(0, remainingSeconds) * 1000)
   const formatted = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'America/Denver',
+    timeZone: 'America/Edmonton',
     hour: 'numeric',
     minute: '2-digit',
     timeZoneName: 'short',

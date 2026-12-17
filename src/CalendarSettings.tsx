@@ -71,7 +71,7 @@ export default function CalendarSettings({
     <SettingsSection title="Calendar" ariaLabel="Calendar" className="calendar-settings">
       <p className="muted view-hint">
         Connect one or more Google calendars using their secret iCal links. Events
-        show at the top of each day under <strong>Calendar</strong> in Mountain
+        show at the top of each day under <strong>Calendar</strong> in Alberta
         Time, like <strong>1:00–2:00pm</strong> or <strong>All day</strong>.
         {cloudSyncConnected
           ? ' Calendar links sync with cloud save — add them once on any device.'
