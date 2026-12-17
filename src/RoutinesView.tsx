@@ -1,7 +1,7 @@
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import {
   formatCountdown,
-  formatEstimatedFinishMst,
+  formatEstimatedFinishAlberta,
   remainingMaxSeconds,
   routineTotalSeconds,
   sortedRoutineSteps,
@@ -114,7 +114,7 @@ export default function RoutinesView({
       activeRun.stepIndex,
       activeRun.remainingSeconds,
     )
-    const estLabel = formatEstimatedFinishMst(estSeconds, nowMs)
+    const estLabel = formatEstimatedFinishAlberta(estSeconds, nowMs)
     const progressLabel = current
       ? `Step ${activeRun.stepIndex + 1} of ${steps.length}`
       : 'Routine complete'

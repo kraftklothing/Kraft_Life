@@ -1,8 +1,11 @@
 import ical from 'node-ical'
 import type { VercelRequest, VercelResponse } from '@vercel/node'
 
-/** Mountain Time — uses MST in winter and MDT in summer. */
-const MOUNTAIN_TZ = 'America/Denver'
+/**
+ * Alberta Time (America/Edmonton): permanent UTC−6 year-round after Alberta
+ * ended seasonal clock changes. Do not use America/Denver — it still falls back.
+ */
+const MOUNTAIN_TZ = 'America/Edmonton'
 
 type CalendarEventItem = {
   id: string
@@ -80,7 +83,8 @@ function mountainDayStartUtc(dateKey: string): Date {
     }
   }
 
-  return new Date(Date.UTC(year, month - 1, day, 7, 0, 0))
+  // Fallback: Alberta midnight is 06:00 UTC on permanent UTC−6.
+  return new Date(Date.UTC(year, month - 1, day, 6, 0, 0))
 }
 
 function mountainDayBounds(dateKey: string): { start: Date; end: Date } {
