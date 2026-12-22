@@ -125,7 +125,7 @@ export default function RoutinesView({
       : 'Routine complete'
 
     return (
-      <section className="day-pane routines-pane" aria-label="Routine in progress">
+      <section className="day-pane routines-pane routine-run-pane" aria-label="Routine in progress">
         <div className="day-header">
           <div className="day-label-row projects-title-row">
             <button
