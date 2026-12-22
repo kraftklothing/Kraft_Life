@@ -34,7 +34,6 @@ import {
   normalizeConnectedCalendars,
   readLegacyLocalCalendars,
 } from './calendarSession'
-import { clearDeferredOnStartDate } from './taskLogic'
 import { roundMoney } from './money'
 
 const STORAGE_KEY = 'kraft-life-v1'
@@ -412,12 +411,9 @@ function normalizeTasks(raw: unknown): Task[] {
       startDate: t.startDate,
       completions:
         t.completions && typeof t.completions === 'object' ? t.completions : {},
-      // Drop deferredDates[startDate] — that combo hid tasks from their own
-      // start day after move-away-then-back (see withoutDeferredDate).
-      deferredDates: clearDeferredOnStartDate(
-        normalizeDeferredDates(t.deferredDates),
-        t.startDate,
-      ),
+      // Keep deferredDates[startDate]: skipping a task on its start day
+      // (common for daily tasks created today) must survive reload.
+      deferredDates: normalizeDeferredDates(t.deferredDates),
       visibleInModes: normalizeVisibleInModes(t),
       order: typeof t.order === 'number' ? t.order : 0,
       createdAt: typeof t.createdAt === 'number' ? t.createdAt : Date.now(),

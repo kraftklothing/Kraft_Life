@@ -228,18 +228,21 @@ export function withoutDeferredDate(task: Task, dateKey: string): Task {
   }
 }
 
+/** True when the task was moved off this day and is not completed on it. */
+export function isSkippedOnDate(task: Task, dateKey: string): boolean {
+  return isDeferredOn(task, dateKey) && !task.completions[dateKey]
+}
+
 /**
- * A task scheduled for a day should not also be marked deferred on that same
- * day — that combination hides it from its own start day while rollover still
- * shows it tomorrow (the "moved to today but missing until tomorrow" glitch).
+ * Put a skipped task back onto `dateKey`.
+ * One-shot tasks advance startDate when deferred, so pull that day back too.
  */
-export function clearDeferredOnStartDate(
-  deferredDates: Record<string, boolean> | undefined,
-  startDate: string,
-): Record<string, boolean> | undefined {
-  if (!deferredDates?.[startDate]) return deferredDates
-  const { [startDate]: _removed, ...rest } = deferredDates
-  return Object.keys(rest).length > 0 ? rest : undefined
+export function restoreDeferredOnDate(task: Task, dateKey: string): Task {
+  let next = withoutDeferredDate(task, dateKey)
+  if (next.repetition === 'none' && next.startDate > dateKey) {
+    next = { ...next, startDate: dateKey }
+  }
+  return next
 }
 
 export function occurrenceForDate(task: Task, dateKey: string): string | null {

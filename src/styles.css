@@ -2621,6 +2621,10 @@ form.add-panel select {
   color: var(--ink-soft);
 }
 
+.task-item.skipped .task-title {
+  color: var(--ink-soft);
+}
+
 .check {
   width: 28px;
   height: 28px;
