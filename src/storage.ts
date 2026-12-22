@@ -35,6 +35,7 @@ import {
   readLegacyLocalCalendars,
 } from './calendarSession'
 import { clearDeferredOnStartDate } from './taskLogic'
+import { roundMoney } from './money'
 
 const STORAGE_KEY = 'kraft-life-v1'
 /** Detail history for today’s clock UI — Summary uses `earnedByDay` instead. */
@@ -70,7 +71,9 @@ function normalizeRewards(raw: unknown): Reward[] | null {
     if (typeof r.id !== 'string' || typeof r.name !== 'string') continue
     const cost = typeof r.cost === 'number' ? r.cost : Number(r.cost)
     if (!Number.isFinite(cost) || cost < 1) continue
-    rewards.push({ id: r.id, name: r.name, cost })
+    const roundedCost = roundMoney(cost)
+    if (roundedCost < 1) continue
+    rewards.push({ id: r.id, name: r.name, cost: roundedCost })
   }
   return rewards
 }
@@ -97,7 +100,7 @@ function normalizeSteps(raw: unknown): ProjectStep[] {
     steps.push({
       id: s.id,
       title: s.title,
-      dollars: Math.floor(dollars),
+      dollars: roundMoney(dollars),
       completed,
       completedOn:
         completed && typeof s.completedOn === 'string' ? s.completedOn : null,
@@ -173,7 +176,7 @@ function normalizeRoutines(raw: unknown): Routine[] {
         ? r.completionReward
         : Number(r.completionReward)
     const completionReward =
-      Number.isFinite(rewardRaw) && rewardRaw >= 0 ? Math.floor(rewardRaw) : 0
+      Number.isFinite(rewardRaw) && rewardRaw >= 0 ? roundMoney(rewardRaw) : 0
     routines.push({
       id: r.id,
       name: r.name,
@@ -527,7 +530,7 @@ function normalizePendingDeliveries(raw: unknown): PendingDelivery[] {
       id: d.id,
       rewardId: typeof d.rewardId === 'string' ? d.rewardId : '',
       rewardName: d.rewardName,
-      cost: Math.floor(cost),
+      cost: roundMoney(cost),
       createdAt: typeof d.createdAt === 'number' ? d.createdAt : Date.now(),
     })
   }
@@ -559,7 +562,7 @@ function normalizeDollarLedger(raw: unknown): DollarLedgerEntry[] {
       id: e.id,
       at,
       dateKey: e.dateKey,
-      amount: Math.trunc(amount),
+      amount: roundMoney(amount),
       kind: e.kind,
       label: e.label,
     })
@@ -608,7 +611,7 @@ function normalizeSpendingEntries(
       id: e.id,
       at,
       dateKey: e.dateKey,
-      amount: Math.round(amount * 100) / 100,
+      amount: roundMoney(amount),
       streamId,
       accountId,
       note: typeof e.note === 'string' ? e.note : '',
@@ -698,7 +701,7 @@ function normalizeClearedCalendarEvents(raw: unknown): Record<string, boolean> {
 
 /** Round income to cents and clamp at zero. */
 function roundIncome(value: number): number {
-  return Math.max(0, Math.round(value * 100) / 100)
+  return Math.max(0, roundMoney(value))
 }
 
 function incomeSourceId(): string {
@@ -785,7 +788,7 @@ export function appendLedgerEntry(
     id: entry.id ?? `ledger_${Math.random().toString(36).slice(2, 10)}`,
     at: entry.at ?? Date.now(),
     dateKey: entry.dateKey,
-    amount: entry.amount,
+    amount: roundMoney(entry.amount),
     kind: entry.kind,
     label: entry.label,
   }
@@ -800,7 +803,7 @@ export function recordEarnedByDay(
 ): Record<string, number> {
   if (!amount) return earnedByDay
   const next = { ...earnedByDay }
-  const value = (next[dateKey] ?? 0) + amount
+  const value = roundMoney((next[dateKey] ?? 0) + amount)
   if (value === 0) delete next[dateKey]
   else next[dateKey] = value
   return next
@@ -854,7 +857,7 @@ function normalizeEarnedByDay(raw: unknown): Record<string, number> | null {
     if (!DATE_KEY_RE.test(key)) continue
     const n = typeof value === 'number' ? value : Number(value)
     if (!Number.isFinite(n) || n === 0) continue
-    out[key] = Math.trunc(n)
+    out[key] = roundMoney(n)
   }
   return out
 }
@@ -878,7 +881,7 @@ function synthesizeEarnedByDay(
   if (existing === null) {
     for (const entry of ledger) {
       if (entry.kind !== 'earned') continue
-      byDay[entry.dateKey] = (byDay[entry.dateKey] ?? 0) + entry.amount
+      byDay[entry.dateKey] = roundMoney((byDay[entry.dateKey] ?? 0) + entry.amount)
     }
   }
   const taskFloor = taskCompletionDollarsByDay(tasks, categories)
@@ -969,7 +972,10 @@ export function normalizeState(raw: Partial<AppState> | null | undefined): AppSt
   return {
     tasks,
     taskCategories,
-    dollars: typeof raw.dollars === 'number' ? raw.dollars : 0,
+    dollars:
+      typeof raw.dollars === 'number' && Number.isFinite(raw.dollars)
+        ? Math.max(0, roundMoney(raw.dollars))
+        : 0,
     rewards: rewards !== null ? rewards : DEFAULT_REWARDS,
     projects: normalizeProjects(raw.projects),
     goals: normalizeGoals(raw.goals),

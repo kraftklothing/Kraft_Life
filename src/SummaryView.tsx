@@ -6,6 +6,7 @@ import {
   parseDateKey,
   toDateKey,
 } from './dates'
+import { formatMoney, roundMoney } from './money'
 import type { Category, SpendingEntry, Task } from './types'
 
 export type SummaryRangeUnit = 'days' | 'months' | 'years'
@@ -159,7 +160,7 @@ function averageDailyFromTotals(
 }
 
 function formatAverage(value: number, unit: 'count' | 'dollars'): string {
-  if (unit === 'dollars') return `$${value.toFixed(2)}`
+  if (unit === 'dollars') return `$${formatMoney(value)}`
   const rounded = Math.round(value * 10) / 10
   return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1)
 }
@@ -219,7 +220,7 @@ function buildSpendTotalsByDay(
     byDay[entry.dateKey] += entry.amount
   }
   for (const key of dayKeys) {
-    byDay[key] = Math.round((byDay[key] ?? 0) * 100) / 100
+    byDay[key] = roundMoney(byDay[key] ?? 0)
   }
   return byDay
 }
@@ -241,7 +242,7 @@ function buildEarnedTotalsByDay(
   for (const key of dayKeys) {
     const earned = earnedByDay[key] ?? 0
     const taskFloor = taskTotals[key] ?? 0
-    byDay[key] = Math.round(Math.max(earned, taskFloor, 0) * 100) / 100
+    byDay[key] = roundMoney(Math.max(earned, taskFloor, 0))
   }
   return byDay
 }
@@ -289,7 +290,7 @@ function aggregateByMonth(
     return {
       dateKey: `${monthKey}-01`,
       label: shortMonthLabel(monthKey),
-      value: Math.round((total / days) * 100) / 100,
+      value: roundMoney(total / days),
     }
   })
 }
@@ -314,7 +315,7 @@ function aggregateByYear(
     return {
       dateKey: `${year}-01-01`,
       label: String(year),
-      value: Math.round((total / days) * 100) / 100,
+      value: roundMoney(total / days),
     }
   })
 }
@@ -477,7 +478,7 @@ function SummaryLineChart({ series }: { series: SummaryChartSeries }) {
                 if (point.gap) return null
                 const tip =
                   series.unit === 'dollars'
-                    ? `$${point.value.toFixed(2)}`
+                    ? `$${formatMoney(point.value)}`
                     : String(point.value)
                 return (
                   <circle

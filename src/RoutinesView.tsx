@@ -7,6 +7,7 @@ import {
   sortedRoutineSteps,
   stepTitle,
 } from './routineLogic'
+import { formatMoney } from './money'
 import type { Routine, RoutineStep, Task } from './types'
 
 function BarsIcon() {
@@ -195,7 +196,7 @@ export default function RoutinesView({
               <p className="muted routine-run-hint">
                 {activeRun.skippedStepIds.length === 0
                   ? runningRoutine.completionReward > 0
-                    ? `You finished every step — +$${runningRoutine.completionReward}.`
+                    ? `You finished every step — +$${formatMoney(runningRoutine.completionReward)}.`
                     : 'You finished every step.'
                   : 'Some steps were skipped — no full-routine reward.'}
               </p>
@@ -305,7 +306,7 @@ export default function RoutinesView({
                           </span>
                           {routine.completionReward > 0 ? (
                             <span className="badge">
-                              +${routine.completionReward} if all done
+                              +${formatMoney(routine.completionReward)} if all done
                             </span>
                           ) : null}
                         </div>
@@ -347,7 +348,7 @@ export default function RoutinesView({
             <p className="muted view-hint">
               Full-routine reward:{' '}
               {activeRoutine.completionReward > 0
-                ? `$${activeRoutine.completionReward}`
+                ? `$${formatMoney(activeRoutine.completionReward)}`
                 : 'none'}
             </p>
             <button
@@ -382,7 +383,7 @@ export default function RoutinesView({
               Drag to set the order. Linked tasks mark off in Tasks when you
               complete them here. Custom steps never earn task money. Finish
               every step (no skips) for the +$
-              {activeRoutine.completionReward} routine reward.
+              {formatMoney(activeRoutine.completionReward)} routine reward.
             </p>
             <h2 className="category-heading">Steps</h2>
             <ul className="task-list">
