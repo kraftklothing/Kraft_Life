@@ -8,6 +8,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react'
 import { addDays, formatDayHeading, isVacationDay, parseDateKey, toDateKey } from './dates'
+import { formatMoney, roundMoney } from './money'
 import {
   appendEarnedLedgerEntry,
   appendLedgerEntry,
@@ -575,9 +576,11 @@ function incomeForMonth(
   byMonth: Record<string, MonthlyIncomeSource[]>,
   monthKey: string,
 ): number {
-  return incomeSourcesForMonth(byMonth, monthKey).reduce(
-    (sum, source) => sum + source.amount,
-    0,
+  return roundMoney(
+    incomeSourcesForMonth(byMonth, monthKey).reduce(
+      (sum, source) => sum + source.amount,
+      0,
+    ),
   )
 }
 
@@ -688,7 +691,7 @@ function totalForStreamInMonth(
     if (!entry.dateKey.startsWith(`${monthKey}-`)) continue
     total += entry.amount
   }
-  return Math.round(total * 100) / 100
+  return roundMoney(total)
 }
 
 /** Prefer the default `fun` id, then any stream whose name starts with "Fun". */
@@ -701,10 +704,6 @@ function findFunStream(streams: BudgetingStream[]): BudgetingStream | null {
       return name === 'fun' || name.startsWith('fun ') || name.startsWith('fun(')
     }) ?? null
   )
-}
-
-function roundMoney(amount: number): number {
-  return Math.round(amount * 100) / 100
 }
 
 export default function App() {
@@ -1466,7 +1465,7 @@ export default function App() {
       if (entry.amount > 0) received += entry.amount
       else if (entry.amount < 0) used += -entry.amount
     }
-    return { received, used }
+    return { received: roundMoney(received), used: roundMoney(used) }
   }, [todayLedger])
 
   const spendingEntriesForMonth = useMemo(() => {
@@ -1491,7 +1490,7 @@ export default function App() {
     const categoryBreakdown = Object.entries(byType)
       .map(([streamId, amount]) => ({
         streamId,
-        amount,
+        amount: roundMoney(amount),
       }))
       .sort((a, b) => b.amount - a.amount)
     const incomeSources = incomeSourcesForMonth(
@@ -1499,16 +1498,17 @@ export default function App() {
       spendingMonth,
     )
     const income = incomeForMonth(state.monthlyIncomeByMonth, spendingMonth)
-    const net = income - totalSpent
+    const spent = roundMoney(totalSpent)
+    const net = roundMoney(income - spent)
     const today = startToday()
     const daysLeft = remainingDaysInMonth(
       spendingMonth,
       today,
       state.vacationDays,
     )
-    const dailyBreakEven = daysLeft > 0 ? net / daysLeft : null
+    const dailyBreakEven = daysLeft > 0 ? roundMoney(net / daysLeft) : null
     return {
-      totalSpent,
+      totalSpent: spent,
       income,
       incomeSources,
       net,
@@ -1541,10 +1541,9 @@ export default function App() {
         monthKey,
       ),
     }))
-    const average =
-      Math.round(
-        (months.reduce((sum, row) => sum + row.amount, 0) / months.length) * 100,
-      ) / 100
+    const average = roundMoney(
+      months.reduce((sum, row) => sum + row.amount, 0) / months.length,
+    )
     const currentMonthEntries = spendingEntriesForMonth.filter(
       (entry) => entry.streamId === activeSpendingStreamId,
     )
@@ -1582,7 +1581,11 @@ export default function App() {
     setState((prev) => {
       const next = updater(prev)
       if (next === prev) return prev
-      return { ...next, updatedAt: Date.now() }
+      return {
+        ...next,
+        dollars: Math.max(0, roundMoney(next.dollars)),
+        updatedAt: Date.now(),
+      }
     })
   }
 
@@ -1627,7 +1630,7 @@ export default function App() {
       let dollarLedger = prev.dollarLedger
       let earnedByDay = prev.earnedByDay
       for (let i = 0; i < earnedCycles; i += 1) {
-        dollars += 1
+        dollars = roundMoney(dollars + 1)
         const earned = appendEarnedLedgerEntry(dollarLedger, earnedByDay, {
           dateKey: today,
           amount: 1,
@@ -1650,8 +1653,8 @@ export default function App() {
     })
     setToast(
       cycles === 1
-        ? `+$1 · ${due.title}`
-        : `+$${cycles} · ${due.title}`,
+        ? `+$${formatMoney(1)} · ${due.title}`
+        : `+$${formatMoney(cycles)} · ${due.title}`,
     )
     if (state.timerSoundEnabled) playTimerDing()
   }, [state.timers, state.timerSoundEnabled])
@@ -2081,7 +2084,7 @@ export default function App() {
             ),
           )
           if (!isReminderTask) {
-            dollars += 1
+            dollars = roundMoney(dollars + 1)
             const earned = appendEarnedLedgerEntry(dollarLedger, earnedByDay, {
               dateKey: viewKey,
               amount: 1,
@@ -2236,8 +2239,8 @@ export default function App() {
           const label = `${project.name}: ${step.title}`
           if (stepCompleteForDate(step, today)) {
             if (step.dollars > 0) {
-              const clawback = Math.min(dollars, step.dollars)
-              dollars = Math.max(0, dollars - step.dollars)
+              const clawback = roundMoney(Math.min(dollars, step.dollars))
+              dollars = Math.max(0, roundMoney(dollars - step.dollars))
               if (clawback > 0) {
                 const earned = appendEarnedLedgerEntry(
                   dollarLedger,
@@ -2254,7 +2257,7 @@ export default function App() {
             }
             return { ...step, completed: false, completedOn: null }
           }
-          dollars += step.dollars
+          dollars = roundMoney(dollars + step.dollars)
           if (step.dollars > 0) {
             const earned = appendEarnedLedgerEntry(dollarLedger, earnedByDay, {
               dateKey: today,
@@ -2570,7 +2573,7 @@ export default function App() {
           ),
         )
         if (!isReminderTask) {
-          dollars += 1
+          dollars = roundMoney(dollars + 1)
           const earned = appendEarnedLedgerEntry(dollarLedger, earnedByDay, {
             dateKey,
             amount: 1,
@@ -2612,12 +2615,12 @@ export default function App() {
         )
         return {
           ...prev,
-          dollars: prev.dollars + routine.completionReward,
+          dollars: roundMoney(prev.dollars + routine.completionReward),
           dollarLedger: earned.dollarLedger,
           earnedByDay: earned.earnedByDay,
         }
       })
-      setToast(`Routine complete · +$${routine.completionReward}`)
+      setToast(`Routine complete · +$${formatMoney(routine.completionReward)}`)
     } else if (allCompleted) {
       setToast('Routine complete')
     } else {
@@ -2885,7 +2888,7 @@ export default function App() {
 
   function spendReward(reward: Reward) {
     if (state.dollars < reward.cost) {
-      setToast(`Need $${reward.cost}`)
+      setToast(`Need $${formatMoney(reward.cost)}`)
       return
     }
     setSpendConfirmReward(reward)
@@ -2895,7 +2898,7 @@ export default function App() {
     const reward = spendConfirmReward
     if (!reward) return
     if (state.dollars < reward.cost) {
-      setToast(`Need $${reward.cost}`)
+      setToast(`Need $${formatMoney(reward.cost)}`)
       setSpendConfirmReward(null)
       return
     }
@@ -2903,7 +2906,7 @@ export default function App() {
     updateState((prev) => {
       const next: AppState = {
         ...prev,
-        dollars: prev.dollars - reward.cost,
+        dollars: roundMoney(prev.dollars - reward.cost),
         dollarLedger: appendLedgerEntry(prev.dollarLedger, {
           dateKey: today,
           amount: -reward.cost,
@@ -2926,7 +2929,7 @@ export default function App() {
     setSpendConfirmReward(null)
     setToast(
       delivered
-        ? `Spent $${reward.cost} on ${reward.name}`
+        ? `Spent $${formatMoney(reward.cost)} on ${reward.name}`
         : `${reward.name} is in delivery`,
     )
   }
@@ -2946,7 +2949,7 @@ export default function App() {
       if (!delivery) return prev
       return {
         ...prev,
-        dollars: prev.dollars + delivery.cost,
+        dollars: roundMoney(prev.dollars + delivery.cost),
         pendingDeliveries: prev.pendingDeliveries.filter(
           (d) => d.id !== deliveryId,
         ),
@@ -2962,20 +2965,20 @@ export default function App() {
   }
 
   function openBalanceEdit() {
-    setBalanceDraft(String(state.dollars))
+    setBalanceDraft(formatMoney(state.dollars))
     setBalanceEditOpen(true)
     setLedgerOpen(false)
   }
 
   function saveBalanceEdit() {
-    const next = Number.parseInt(balanceDraft, 10)
+    const next = roundMoney(Number(balanceDraft))
     if (!Number.isFinite(next) || next < 0) {
       setToast('Balance must be 0 or more')
       return
     }
     const today = toDateKey(startToday())
     updateState((prev) => {
-      const delta = next - prev.dollars
+      const delta = roundMoney(next - prev.dollars)
       if (delta === 0) return prev
       return {
         ...prev,
@@ -2989,7 +2992,7 @@ export default function App() {
       }
     })
     setBalanceEditOpen(false)
-    setToast(`Balance set to $${next}`)
+    setToast(`Balance set to $${formatMoney(next)}`)
   }
 
   function openIncomeEdit() {
@@ -3002,7 +3005,7 @@ export default function App() {
         ? sources.map((source) => ({
             id: source.id,
             name: source.name,
-            amount: String(source.amount),
+            amount: formatMoney(source.amount),
           }))
         : [{ id: uid('income'), name: '', amount: '' }],
     )
@@ -3056,7 +3059,7 @@ export default function App() {
       sources.push({
         id: row.id,
         name,
-        amount: Math.round(parsed * 100) / 100,
+        amount: roundMoney(parsed),
       })
     }
     updateState((prev) => {
@@ -3218,8 +3221,8 @@ export default function App() {
         realSpending,
         dollars:
           virtualDelta > 0
-            ? Math.max(0, prev.dollars - virtualDelta)
-            : prev.dollars + Math.abs(virtualDelta),
+            ? Math.max(0, roundMoney(prev.dollars - virtualDelta))
+            : roundMoney(prev.dollars + Math.abs(virtualDelta)),
         dollarLedger: appendLedgerEntry(prev.dollarLedger, {
           dateKey,
           amount: -virtualDelta,
@@ -3252,7 +3255,7 @@ export default function App() {
 
   function openEditSpendingEntry(entry: SpendingEntry) {
     setEditingSpendingId(entry.id)
-    setNewSpendingAmount(String(entry.amount))
+    setNewSpendingAmount(formatMoney(entry.amount))
     setNewSpendingStreamId(entry.streamId)
     setNewSpendingAccountId(entry.accountId)
     setNewSpendingDate(entry.dateKey)
@@ -3274,7 +3277,7 @@ export default function App() {
       return {
         ...prev,
         realSpending,
-        dollars: prev.dollars + existing.amount,
+        dollars: roundMoney(prev.dollars + existing.amount),
         dollarLedger: appendLedgerEntry(prev.dollarLedger, {
           dateKey: today,
           amount: existing.amount,
@@ -3298,7 +3301,7 @@ export default function App() {
       return
     }
     if (!Number.isFinite(cost) || cost < 1) {
-      setToast('Cost must be at least $1')
+      setToast(`Cost must be at least $${formatMoney(1)}`)
       return
     }
     if (editingRewardId) {
@@ -4401,14 +4404,14 @@ export default function App() {
           <button
             type="button"
             className="dollar-chip"
-            aria-label={`${state.dollars} dollars — open rewards`}
+            aria-label={`${formatMoney(state.dollars)} dollars — open rewards`}
             onClick={() => goToView('rewards')}
           >
-            ${state.dollars}
+            ${formatMoney(state.dollars)}
           </button>
         ) : (
-          <span className="dollar-chip dollar-chip-static" aria-label={`${state.dollars} dollars`}>
-            ${state.dollars}
+          <span className="dollar-chip dollar-chip-static" aria-label={`${formatMoney(state.dollars)} dollars`}>
+            ${formatMoney(state.dollars)}
           </span>
         )}
       </header>
@@ -4905,7 +4908,7 @@ export default function App() {
                         <div className="task-body">
                           <p className="task-title">{step.title}</p>
                           <div className="badges">
-                            <span className="badge">+${step.dollars}</span>
+                            <span className="badge">+${formatMoney(step.dollars)}</span>
                             {stepRepeats(step) ? (
                               <span className="badge rep">
                                 {
@@ -5242,7 +5245,7 @@ export default function App() {
 
           <div className="rewards-balance-row">
             <p className="rewards-balance-inline">
-              Balance: <strong>${state.dollars}</strong>
+              Balance: <strong>${formatMoney(state.dollars)}</strong>
             </p>
             <div className="rewards-balance-actions">
               <button
@@ -5286,9 +5289,9 @@ export default function App() {
                 Set balance
                 <input
                   type="number"
-                  inputMode="numeric"
+                  inputMode="decimal"
                   min={0}
-                  step={1}
+                  step={0.01}
                   value={balanceDraft}
                   onChange={(e) => setBalanceDraft(e.target.value)}
                   autoFocus
@@ -5317,10 +5320,10 @@ export default function App() {
             <div className="panel ledger-panel" aria-label="Today's points">
               <div className="ledger-summary">
                 <span className="ledger-received">
-                  +${todayLedgerTotals.received} received
+                  +${formatMoney(todayLedgerTotals.received)} received
                 </span>
                 <span className="ledger-used">
-                  −${todayLedgerTotals.used} used
+                  −${formatMoney(todayLedgerTotals.used)} used
                 </span>
               </div>
               {todayLedger.length === 0 ? (
@@ -5338,8 +5341,8 @@ export default function App() {
                         }
                       >
                         {entry.amount >= 0
-                          ? `+$${entry.amount}`
-                          : `−$${Math.abs(entry.amount)}`}
+                          ? `+$${formatMoney(entry.amount)}`
+                          : `−$${formatMoney(Math.abs(entry.amount))}`}
                       </span>
                     </li>
                   ))}
@@ -5359,7 +5362,7 @@ export default function App() {
                         <p className="task-title">{delivery.rewardName}</p>
                         <div className="badges">
                           <span className="badge">
-                            In delivery · ${delivery.cost}
+                            In delivery · ${formatMoney(delivery.cost)}
                           </span>
                         </div>
                       </div>
@@ -5444,9 +5447,9 @@ export default function App() {
                       </div>
                       <span
                         className="reward-cost-badge"
-                        aria-label={`Cost $${reward.cost}`}
+                        aria-label={`Cost $${formatMoney(reward.cost)}`}
                       >
-                        ${reward.cost}
+                        ${formatMoney(reward.cost)}
                       </span>
                     </li>
                   ))}
@@ -5509,7 +5512,7 @@ export default function App() {
                 </p>
                 <p className="spending-net">
                   6-month average:{' '}
-                  <strong>${streamMonthComparison.average.toFixed(2)}</strong>
+                  <strong>${formatMoney(streamMonthComparison.average)}</strong>
                 </p>
                 <div className="day-label-row spending-month-nav">
                   <button
@@ -5544,7 +5547,7 @@ export default function App() {
                 <div
                   className="spending-month-chart"
                   role="img"
-                  aria-label={`Spending by month. 6-month average $${streamMonthComparison.average.toFixed(2)}`}
+                  aria-label={`Spending by month. 6-month average $${formatMoney(streamMonthComparison.average)}`}
                 >
                   <div className="spending-month-chart-plot">
                     {streamMonthComparison.average > 0 ? (
@@ -5557,7 +5560,7 @@ export default function App() {
                             100
                           }%`,
                         }}
-                        title={`Average $${streamMonthComparison.average.toFixed(2)}`}
+                        title={`Average $${formatMoney(streamMonthComparison.average)}`}
                       />
                     ) : null}
                     <div className="spending-month-chart-bars">
@@ -5576,7 +5579,7 @@ export default function App() {
                               <div
                                 className="spending-month-chart-bar"
                                 style={{ height: `${Math.max(heightPct, 1.5)}%` }}
-                                title={`${formatMonthLabel(row.monthKey)}: $${row.amount.toFixed(2)}`}
+                                title={`${formatMonthLabel(row.monthKey)}: $${formatMoney(row.amount)}`}
                               />
                             </div>
                           </div>
@@ -5616,7 +5619,7 @@ export default function App() {
                         </p>
                       </div>
                       <span className="reward-cost-badge">
-                        ${row.amount.toFixed(2)}
+                        ${formatMoney(row.amount)}
                       </span>
                     </li>
                   ))}
@@ -5643,7 +5646,7 @@ export default function App() {
                       <li key={entry.id} className="task-item spending-item">
                         <div className="task-body">
                           <p className="task-title">
-                            ${entry.amount.toFixed(2)}
+                            ${formatMoney(entry.amount)}
                           </p>
                           <p className="spending-account-label">{accountName}</p>
                           <p className="spending-date-label">
@@ -5688,15 +5691,15 @@ export default function App() {
               <div className="panel spending-summary-panel">
                 <p className="muted spending-summary-line">Monthly income and spend</p>
                 <p className="spending-net">
-                  Net: <strong>${spendingTotals.net.toFixed(2)}</strong>
+                  Net: <strong>${formatMoney(spendingTotals.net)}</strong>
                 </p>
                 <p className="muted spending-summary-line">
-                  Income ${spendingTotals.income.toFixed(2)} − Spent $
-                  {spendingTotals.totalSpent.toFixed(2)}
+                  Income ${formatMoney(spendingTotals.income)} − Spent $
+                  {formatMoney(spendingTotals.totalSpent)}
                 </p>
                 {spendingTotals.dailyBreakEven != null ? (
                   <p className="spending-daily-allowance">
-                    <strong>${spendingTotals.dailyBreakEven.toFixed(2)}</strong>
+                    <strong>${formatMoney(spendingTotals.dailyBreakEven)}</strong>
                     <span className="muted">
                       {' '}
                       / day to break even · {spendingTotals.daysLeft} day
@@ -5719,7 +5722,7 @@ export default function App() {
                       {spendingTotals.incomeSources.map((source) => (
                         <li key={source.id} className="spending-income-row">
                           <span>{source.name}</span>
-                          <span>${source.amount.toFixed(2)}</span>
+                          <span>${formatMoney(source.amount)}</span>
                         </li>
                       ))}
                     </ul>
@@ -5760,7 +5763,7 @@ export default function App() {
                               </p>
                             </button>
                             <span className="reward-cost-badge">
-                              ${item.amount.toFixed(2)}
+                              ${formatMoney(item.amount)}
                             </span>
                           </li>
                         )
@@ -5855,7 +5858,7 @@ export default function App() {
                                     >
                                       <div className="task-body">
                                         <p className="task-title">
-                                          ${entry.amount.toFixed(2)}
+                                          ${formatMoney(entry.amount)}
                                         </p>
                                         <p className="spending-stream-label">
                                           {typeName}
@@ -5921,7 +5924,7 @@ export default function App() {
                           <li key={entry.id} className="task-item spending-item">
                             <div className="task-body">
                               <p className="task-title">
-                                ${entry.amount.toFixed(2)}
+                                ${formatMoney(entry.amount)}
                               </p>
                               <p className="spending-stream-label">{typeName}</p>
                               <p className="spending-account-label">{accountName}</p>
@@ -6087,7 +6090,7 @@ export default function App() {
           >
             <h2 id="spend-delivered-title">Delivered?</h2>
             <p className="muted">
-              Spend ${spendConfirmReward.cost} on {spendConfirmReward.name}.
+              Spend ${formatMoney(spendConfirmReward.cost)} on {spendConfirmReward.name}.
             </p>
             <div className="modal-actions">
               <button
@@ -6319,11 +6322,11 @@ export default function App() {
                 {activeTimerElapsed === 1 ? '' : 's'}
               </p>
               <p className="muted timer-hint">
-                Earn $1 every {activeTimer.minutesForDollar} minute
+                Earn ${formatMoney(1)} every {activeTimer.minutesForDollar} minute
                 {activeTimer.minutesForDollar === 1 ? '' : 's'}. Time keeps
                 accruing while your phone is locked or the app is in the
                 background. Progress is saved when you pause — even across
-                days — until you earn $1. Leftover time carries to the next
+                days — until you earn ${formatMoney(1)}. Leftover time carries to the next
                 dollar.
               </p>
               <p className="timer-next">
@@ -6355,7 +6358,7 @@ export default function App() {
           ) : sortedTimers.length === 0 ? (
             <div className="panel empty">
               <h2>No timers yet</h2>
-              <p>Tap the plus to add a timer with a title and $1 duration.</p>
+              <p>Tap the plus to add a timer with a title and ${formatMoney(1)} duration.</p>
             </div>
           ) : (
             <div className="task-groups">
@@ -6399,7 +6402,7 @@ export default function App() {
                           <p className="task-title">{timer.title}</p>
                           <div className="badges">
                             <span className="badge">
-                              $1 / {timer.minutesForDollar} min
+                              ${formatMoney(1)} / {timer.minutesForDollar} min
                             </span>
                             {elapsed > 0 ? (
                               <span className="badge">
@@ -7035,7 +7038,7 @@ export default function App() {
               />
             </label>
             <label>
-              Minutes for $1
+              Minutes for ${formatMoney(1)}
               <input
                 type="number"
                 inputMode="numeric"
@@ -7177,7 +7180,7 @@ export default function App() {
                     </label>
                     <p className="split-stream-remainder">
                       {splitNotFunRemainder != null && splitNotFunRemainder > 0
-                        ? `Not fun (${splitNotFunStreamName}): $${splitNotFunRemainder.toFixed(2)}`
+                        ? `Not fun (${splitNotFunStreamName}): $${formatMoney(splitNotFunRemainder)}`
                         : splitNotFunRemainder != null &&
                             splitNotFunRemainder <= 0
                           ? 'Fun amount must be less than the total'
