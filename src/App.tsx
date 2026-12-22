@@ -25,8 +25,10 @@ import {
   allTimeCompletionCount,
   isCompletedForDateView,
   isOccurrenceSatisfied,
+  isSkippedOnDate,
   nextOccurrence,
   occurrenceForDate,
+  restoreDeferredOnDate,
   sortTasksForDay,
   taskRepeats,
   taskVisibleOnDate,
@@ -310,6 +312,7 @@ function firstVisibleMainView(
 }
 
 const COMPLETED_GROUP_ID = '__completed__'
+const SKIPPED_GROUP_ID = '__skipped__'
 const CALENDAR_GROUP_ID = '__calendar__'
 
 function isCalendarTask(taskId: string): boolean {
@@ -1147,6 +1150,29 @@ export default function App() {
     activeFilterModes,
   ])
 
+  const skippedDayTasks = useMemo(() => {
+    const applicable = state.tasks.filter((task) => {
+      if (!isSkippedOnDate(task, viewKey)) return false
+      if (
+        vacationOn &&
+        !taskVisibleInDayMode(task, state.taskCategories)
+      ) {
+        return false
+      }
+      for (const mode of activeFilterModes) {
+        if (!taskVisibleInMode(task, mode.id)) return false
+      }
+      return true
+    })
+    return sortTasksForDay(applicable)
+  }, [
+    state.tasks,
+    state.taskCategories,
+    viewKey,
+    vacationOn,
+    activeFilterModes,
+  ])
+
   const sortedProjects = useMemo(
     () => [...state.projects].sort((a, b) => a.order - b.order),
     [state.projects],
@@ -1379,15 +1405,29 @@ export default function App() {
             },
           ]
         : []),
+      ...(skippedDayTasks.length > 0
+        ? [
+            {
+              id: SKIPPED_GROUP_ID,
+              name: viewKey === todayKey ? 'Skipped today' : 'Skipped this day',
+              tasks: skippedDayTasks,
+            },
+          ]
+        : []),
     ]
   }, [
     calendarEvents,
     groupedDayTasks,
+    skippedDayTasks,
     state.clearedCalendarEvents,
+    todayKey,
     viewKey,
   ])
 
-  const hasDayContent = dayTasks.length > 0 || calendarEvents.length > 0
+  const hasDayContent =
+    dayTasks.length > 0 ||
+    skippedDayTasks.length > 0 ||
+    calendarEvents.length > 0
 
   // Reminders (and deferred/moved-off tasks, already omitted from dayTasks)
   // do not affect done/left or % complete.
@@ -3819,6 +3859,21 @@ export default function App() {
     setToast('Moved to next day')
   }
 
+  function restoreSkippedTask(taskId: string) {
+    if (isCalendarTask(taskId)) return
+    updateState((prev) => ({
+      ...prev,
+      tasks: prev.tasks.map((task) => {
+        if (task.id !== taskId) return task
+        if (!isSkippedOnDate(task, viewKey)) return task
+        return restoreDeferredOnDate(task, viewKey)
+      }),
+    }))
+    setToast(
+      viewKey === todayKey ? 'Brought back for today' : 'Brought back for this day',
+    )
+  }
+
   function onTaskSwipePointerDown(
     taskId: string,
     event: ReactPointerEvent<HTMLElement>,
@@ -4492,9 +4547,11 @@ export default function App() {
                         {collapsed
                           ? group.id === COMPLETED_GROUP_ID
                             ? `${group.tasks.length} done`
-                            : `${group.tasks.length} task${
-                                group.tasks.length === 1 ? '' : 's'
-                              }`
+                            : group.id === SKIPPED_GROUP_ID
+                              ? `${group.tasks.length} skipped`
+                              : `${group.tasks.length} task${
+                                  group.tasks.length === 1 ? '' : 's'
+                                }`
                           : null}
                         <ChevronIcon open={!collapsed} />
                       </span>
@@ -4503,19 +4560,20 @@ export default function App() {
                       <ul className="task-list">
                         {group.tasks.map((task) => {
                           const calendarTask = isCalendarTask(task.id)
+                          const skipped = group.id === SKIPPED_GROUP_ID
                           const done = calendarTask
                             ? isCalendarEventCleared(
                                 state.clearedCalendarEvents,
                                 viewKey,
                                 calendarEventIdFromTaskId(task.id),
                               )
-                            : isCompletedForDateView(task, viewKey)
+                            : !skipped && isCompletedForDateView(task, viewKey)
                           const showAllTimeCount =
                             !calendarTask && task.repetition !== 'none'
                           const allTimeCount = showAllTimeCount
                             ? allTimeCompletionCount(task)
                             : 0
-                          const canDefer = !calendarTask && !done
+                          const canDefer = !calendarTask && !done && !skipped
                           const swipePx =
                             taskSwipe?.id === task.id ? taskSwipe.offset : 0
                           return (
@@ -4536,7 +4594,9 @@ export default function App() {
                               <div
                                 className={`task-item compact${
                                   done ? ' completed' : ''
-                                }${calendarTask ? ' calendar-task' : ''}${
+                                }${skipped ? ' skipped' : ''}${
+                                  calendarTask ? ' calendar-task' : ''
+                                }${
                                   draggingId === task.id ? ' dragging' : ''
                                 }${vacationOn ? ' vacation' : ''}${
                                   swipePx > 0 ? ' swiping' : ''
@@ -4566,9 +4626,19 @@ export default function App() {
                                   type="button"
                                   className="check"
                                   aria-label={
-                                    done ? 'Mark incomplete' : 'Mark complete'
+                                    skipped
+                                      ? viewKey === todayKey
+                                        ? 'Bring back for today'
+                                        : 'Bring back for this day'
+                                      : done
+                                        ? 'Mark incomplete'
+                                        : 'Mark complete'
                                   }
-                                  onClick={() => toggleComplete(task.id)}
+                                  onClick={() =>
+                                    skipped
+                                      ? restoreSkippedTask(task.id)
+                                      : toggleComplete(task.id)
+                                  }
                                 >
                                   <CheckIcon />
                                 </button>
@@ -4593,14 +4663,19 @@ export default function App() {
                                     <TaskDescriptionPreview
                                       text={task.description ?? ''}
                                     />
-                                    {showAllTimeCount ? (
+                                    {skipped || showAllTimeCount ? (
                                       <div className="badges">
-                                        <span
-                                          className="badge"
-                                          aria-label={`Alltime count: ${allTimeCount}`}
-                                        >
-                                          Alltime count: {allTimeCount}
-                                        </span>
+                                        {skipped ? (
+                                          <span className="badge">Skipped</span>
+                                        ) : null}
+                                        {showAllTimeCount ? (
+                                          <span
+                                            className="badge"
+                                            aria-label={`Alltime count: ${allTimeCount}`}
+                                          >
+                                            Alltime count: {allTimeCount}
+                                          </span>
+                                        ) : null}
                                       </div>
                                     ) : null}
                                   </button>
@@ -4615,29 +4690,31 @@ export default function App() {
                                     >
                                       <PencilIcon />
                                     </button>
-                                    <button
-                                      type="button"
-                                      className="drag-handle"
-                                      aria-label="Reorder task"
-                                      onPointerDown={(event) => {
-                                        event.preventDefault()
-                                        event.stopPropagation()
-                                        swipeRef.current = null
-                                        taskSwipeRef.current = null
-                                        setSwipeOffset(0)
-                                        setTaskSwipe(null)
-                                        event.currentTarget.setPointerCapture?.(
-                                          event.pointerId,
-                                        )
-                                        beginDrag(
-                                          task.id,
-                                          event.clientY,
-                                          group.id,
-                                        )
-                                      }}
-                                    >
-                                      <BarsIcon />
-                                    </button>
+                                    {skipped ? null : (
+                                      <button
+                                        type="button"
+                                        className="drag-handle"
+                                        aria-label="Reorder task"
+                                        onPointerDown={(event) => {
+                                          event.preventDefault()
+                                          event.stopPropagation()
+                                          swipeRef.current = null
+                                          taskSwipeRef.current = null
+                                          setSwipeOffset(0)
+                                          setTaskSwipe(null)
+                                          event.currentTarget.setPointerCapture?.(
+                                            event.pointerId,
+                                          )
+                                          beginDrag(
+                                            task.id,
+                                            event.clientY,
+                                            group.id,
+                                          )
+                                        }}
+                                      >
+                                        <BarsIcon />
+                                      </button>
+                                    )}
                                   </div>
                                 )}
                               </div>
