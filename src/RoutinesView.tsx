@@ -158,16 +158,6 @@ export default function RoutinesView({
               <p className="routine-run-estimate">
                 Est. done · {estLabel}
               </p>
-              {upcomingSteps.length > 0 ? (
-                <ol
-                  className="routine-run-upcoming"
-                  aria-label="Next steps"
-                >
-                  {upcomingSteps.map((step) => (
-                    <li key={step.id}>{stepTitle(step, tasks)}</li>
-                  ))}
-                </ol>
-              ) : null}
               {current.kind === 'custom' ? (
                 <p className="muted routine-run-hint">
                   Custom step — no task money.
@@ -212,6 +202,13 @@ export default function RoutinesView({
             </>
           )}
         </div>
+        {current && upcomingSteps.length > 0 ? (
+          <ol className="routine-run-upcoming" aria-label="Next steps">
+            {upcomingSteps.map((step) => (
+              <li key={step.id}>{stepTitle(step, tasks)}</li>
+            ))}
+          </ol>
+        ) : null}
       </section>
     )
   }

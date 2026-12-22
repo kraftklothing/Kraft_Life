@@ -1458,12 +1458,14 @@ button {
 }
 
 .routine-run-upcoming {
-  margin: 0;
-  padding: 0;
+  margin: 2px auto 0;
+  padding: 0 12px;
   list-style: none;
   display: grid;
-  gap: 2px;
-  max-width: 28ch;
+  gap: 3px;
+  justify-items: center;
+  max-width: min(100%, 32ch);
+  text-align: center;
   font-size: 0.78rem;
   font-weight: 400;
   line-height: 1.35;
