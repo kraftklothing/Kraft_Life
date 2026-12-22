@@ -126,7 +126,7 @@ button {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--accent);
-  min-width: 64px;
+  min-width: 76px;
   text-align: center;
   cursor: pointer;
 }
