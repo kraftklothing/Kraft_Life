@@ -112,7 +112,7 @@ export default function RoutinesView({
     const title = current ? stepTitle(current, tasks) : 'Done'
     const upcomingSteps = steps.slice(
       activeRun.stepIndex + 1,
-      activeRun.stepIndex + 3,
+      activeRun.stepIndex + 4,
     )
     const estSeconds = remainingMaxSeconds(
       runningRoutine,
