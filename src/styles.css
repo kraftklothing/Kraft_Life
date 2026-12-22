@@ -1457,6 +1457,10 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.app:has(.routine-run-pane) {
+  padding-bottom: calc(76px + env(safe-area-inset-bottom));
+}
+
 .routine-run-pane {
   align-content: stretch;
   grid-template-rows: auto auto minmax(8rem, 1fr);
@@ -1464,7 +1468,7 @@ button {
 
 .routine-run-upcoming {
   margin: 0 auto;
-  padding: 12px 12px 8px;
+  padding: 8px 12px 12px;
   list-style: none;
   display: grid;
   gap: 8px;
