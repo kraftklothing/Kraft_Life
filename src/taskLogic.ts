@@ -285,7 +285,12 @@ export function occurrenceForDate(task: Task, dateKey: string): string | null {
 
   const prior = latestOccurrenceOnOrBefore(task, dateKey)
   if (!prior) return null
-  if (isOccurrenceSatisfied(task, prior)) return null
+  if (isOccurrenceSatisfied(task, prior)) {
+    // After a late finish, still show on the day it was completed so Today's
+    // done count includes it. The next scheduled occurrence is unchanged.
+    if (task.completions[dateKey]) return prior
+    return null
+  }
   const next = nextOccurrence(task, prior)
   if (next && dateKey >= next) return null
   return prior
