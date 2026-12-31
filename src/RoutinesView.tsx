@@ -112,7 +112,7 @@ export default function RoutinesView({
     const title = current ? stepTitle(current, tasks) : 'Done'
     const upcomingSteps = steps.slice(
       activeRun.stepIndex + 1,
-      activeRun.stepIndex + 3,
+      activeRun.stepIndex + 4,
     )
     const estSeconds = remainingMaxSeconds(
       runningRoutine,
@@ -125,7 +125,7 @@ export default function RoutinesView({
       : 'Routine complete'
 
     return (
-      <section className="day-pane routines-pane" aria-label="Routine in progress">
+      <section className="day-pane routines-pane routine-run-pane" aria-label="Routine in progress">
         <div className="day-header">
           <div className="day-label-row projects-title-row">
             <button
@@ -158,16 +158,6 @@ export default function RoutinesView({
               <p className="routine-run-estimate">
                 Est. done · {estLabel}
               </p>
-              {upcomingSteps.length > 0 ? (
-                <ol
-                  className="routine-run-upcoming"
-                  aria-label="Next steps"
-                >
-                  {upcomingSteps.map((step) => (
-                    <li key={step.id}>{stepTitle(step, tasks)}</li>
-                  ))}
-                </ol>
-              ) : null}
               {current.kind === 'custom' ? (
                 <p className="muted routine-run-hint">
                   Custom step — no task money.
@@ -212,6 +202,13 @@ export default function RoutinesView({
             </>
           )}
         </div>
+        {current && upcomingSteps.length > 0 ? (
+          <ol className="routine-run-upcoming" aria-label="Next steps">
+            {upcomingSteps.map((step) => (
+              <li key={step.id}>{stepTitle(step, tasks)}</li>
+            ))}
+          </ol>
+        ) : null}
       </section>
     )
   }
